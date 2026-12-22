@@ -1,6 +1,8 @@
+cd ~/techfest-aws
+cat > README.md <<'EOF'
 # Tech Fest Website: Automated Deployment on AWS
 
-Terraform network aur servers banata hai, Ansible website configure karta hai.
+Terraform creates the network and servers. Ansible installs and configures the website.
 
 ## Architecture
 
@@ -8,32 +10,36 @@ Terraform network aur servers banata hai, Ansible website configure karta hai.
 flowchart TD
   U[User] -->|HTTP 80| ALB[Application Load Balancer]
   subgraph VPC[VPC 10.0.0.0/16]
-    ALB --> W1[web-1, Nginx<br>public subnet 10.0.1.0/24, AZ a]
-    ALB --> W2[web-2, Nginx<br>public subnet 10.0.2.0/24, AZ b]
+    ALB --> W1[web-1 with Nginx<br>public subnet 10.0.1.0/24, AZ a]
+    ALB --> W2[web-2 with Nginx<br>public subnet 10.0.2.0/24, AZ b]
   end
-  A[Admin laptop] -->|SSH 22, sirf mera IP| W1
-  A -->|SSH 22| W2
+  A[Admin VM] -->|SSH 22, my IP only| W1
+  A -->|SSH 22, my IP only| W2
   A -->|state| S3[(S3 bucket)]
 ```
 
-## Decisions
+## Design Decisions
 
-| Sawal | Faisla | Wajah |
+| Topic | Choice | Reason |
 |---|---|---|
-| Network | VPC /16, do public /24 subnets, do AZs | ALB ko kam az kam do AZs chahiye. Private subnet ke liye NAT gateway lagta jo paid hai. |
-| Web server | Nginx | Halka aur simple. Ek static page ke liye Docker ki zaroorat nahi. |
-| Files kaise jati hain | Ansible `template` module, SSH par | Har server apna hostname page mein likhta hai. |
-| Load balancer | AWS ALB | Health checks, do AZs, alag server manage nahi karna. |
-| Keys | Private key sirf laptop par, AWS ko sirf public key | Private key GitHub par nahi jati. |
-| State | S3: encrypted, versioned, public access band, lock file | State mein sensitive data ho sakta hai. |
-| Cost | Micro instances, tags, kaam ke baad `terraform destroy` | ALB aur public IPs chalte rahen to paise lagte hain. |
-| Extra feature | GitHub Actions: fmt aur validate | Har push par code check hota hai, AWS keys ke baghair. |
+| Region | ap-south-1 (Mumbai) | Region used for my AWS account |
+| Network | /16 VPC, two public /24 subnets in two AZs | The load balancer needs two AZs. Private subnets would need a paid NAT gateway. |
+| Web server | Nginx | Lightweight and enough for a static page |
+| File delivery | Ansible template module over SSH | Each page shows its server hostname |
+| Load balancer | AWS Application Load Balancer | Health checks and no extra server to manage |
+| Secrets | Private key stays on my VM | Only the public key is sent to AWS |
+| State | S3 with versioning, encryption, locking and no public access | State can contain sensitive data |
+| Cost | Micro instances, tags, terraform destroy after use | Running resources cost money |
+| Extra feature | GitHub Actions running fmt and validate | Code is checked on every push |
 
-## Run
+Registration is handled by a Google Form linked from the website.
+
+## How to Run
 
 ```bash
 cd terraform
-terraform init -backend-config="bucket=<BUCKET_NAME>"
+echo "my_ip = \"$(curl -s https://checkip.amazonaws.com)/32\"" > terraform.tfvars
+terraform init -backend-config="bucket=techfest-state-020031320318"
 terraform apply
 cd ../ansible
 ./make_inventory.sh
@@ -49,5 +55,5 @@ cd terraform && terraform destroy
 
 ## Limitations
 
-HTTPS nahi hai, aur servers ka port 80 lab requirement ke mutabiq sab ke liye khula hai.
-Behtar design mein port 80 sirf load balancer se allow hota.
+The site uses HTTP only. Port 80 on the servers is open to everyone, as the lab requires.
+EOF
