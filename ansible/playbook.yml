@@ -1,0 +1,32 @@
+---
+- name: Tech Fest web servers configure karna
+  hosts: web
+  become: true
+
+  tasks:
+    - name: Packages update karna
+      ansible.builtin.apt:
+        update_cache: true
+        cache_valid_time: 86400
+        upgrade: safe
+        lock_timeout: 300
+
+    - name: Nginx install karna
+      ansible.builtin.apt:
+        name: nginx
+        state: present
+        lock_timeout: 300
+
+    - name: Tech Fest page copy karna
+      ansible.builtin.template:
+        src: templates/index.html.j2
+        dest: /var/www/html/index.html
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Nginx start aur enable karna
+      ansible.builtin.service:
+        name: nginx
+        state: started
+        enabled: true
